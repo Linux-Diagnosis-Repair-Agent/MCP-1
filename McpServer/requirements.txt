@@ -1,18 +1,6 @@
-[project]
-name = "mcp-sysadmin-server"
-version = "0.1.0"
-description = "SysAdmin-Copilot MCP Server"
-requires-python = ">=3.11"
-dependencies = [
-    "mcp[cli]",
-    "fastmcp",
-    "pydantic>=2.0",
-    "docker",
-    "python-dotenv",
-]
-
-[project.optional-dependencies]
-dev = ["pytest"]
-
-[tool.setuptools.packages.find]
-where = ["src"]
+mcp[cli]
+fastmcp
+pydantic>=2.0
+docker
+python-dotenv
+pytest
