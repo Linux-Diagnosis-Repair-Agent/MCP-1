@@ -1,11 +1,11 @@
 """
-FastMCP entry-point.
+MCPServer entry-point.
 
 Registers every tool with a clear docstring so the LLM understands when to call it.
 This is the only process the orchestrator / local LLM ever talks to.
 """
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from .tools.permissions import audit_permissions, set_permissions, get_permissions
 from .tools.logs import get_service_logs
 from .tools.health import health_check
@@ -14,7 +14,7 @@ from .tools.service import service_control
 from .tools.test import llm_interface_test
 
 # Create the MCP server instance.
-mcp = FastMCP(
+mcp = MCPServer(
     name="SysAdmin-Copilot",
     instructions="You are a Linux sysadmin agent. ..." # What ever you want to tell the LLM.
 )
