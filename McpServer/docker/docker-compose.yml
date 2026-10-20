@@ -1,0 +1,25 @@
+services:
+  mcp-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - ALLOWED_TARGET_CONTAINERS=sysadmin-sandbox
+      - APPROVED_PATH_ROOTS=/var/www,/etc/apache2,/etc/mysql,/var/log,/tmp,/etc/php
+      - PYTHONPATH=/app/src
+    restart: always
+
+#  sysadmin-sandbox:
+#    build:
+#      context: ..
+#      dockerfile: docker/Dockerfile.target
+#    container_name: sysadmin-sandbox
+#    privileged: true
+#    volumes:
+#      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+#    tmpfs:
+#      - /run
+#      - /run/lock
+#    restart: always
