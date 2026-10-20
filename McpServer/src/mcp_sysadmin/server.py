@@ -11,6 +11,7 @@ from .tools.logs import get_service_logs
 from .tools.health import health_check
 from .tools.meta import get_allowed_paths
 from .tools.service import service_control
+from .tools.test import llm_interface_test
 
 # Create the MCP server instance.
 mcp = FastMCP(
@@ -53,6 +54,11 @@ def set_permissions(target_id: str, path: str, mode: str) -> dict:
 def service_control(target_id: str, service: str, action: str) -> dict:
     """Start, restart, stop or reload an allowed service."""
     return service_control(target_id, service, action)
+
+@mcp.tool()
+def llm_interface_test(echo_message: str = "Interface Connection Successful") -> dict:
+    """A simple interface test tool to verify the connection between the LLM and the MCP server."""
+    return llm_interface_test(echo_message)
 
 
 if __name__ == "__main__":
