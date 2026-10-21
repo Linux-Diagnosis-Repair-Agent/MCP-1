@@ -12,13 +12,12 @@ async def run_test():
         env=None
     )
 
-    print("Connecting to MCP server...")
     try:
         async with stdio_client(server_params) as (read, write):
             async with ClientSession(read, write) as session:
                 # Initialize the session
                 await session.initialize()
-                print("Connection initialized.")
+                print("Connection successful!.")
 
                 # List available tools
                 tools = await session.list_tools()
