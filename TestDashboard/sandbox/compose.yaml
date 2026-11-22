@@ -1,0 +1,11 @@
+services:
+  sandbox:
+    build: .
+    container_name: sysadmin-sandbox
+    networks:
+      - sandbox
+    restart: unless-stopped
+
+networks:
+  sandbox:
+    internal: true
