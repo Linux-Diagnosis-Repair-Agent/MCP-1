@@ -1,1 +1,19 @@
 .venv/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated test output and backups
+audit_logs/
+reports/
+*.log
+*.bak

@@ -79,5 +79,5 @@ def get_service_logs(
         error_code=result.error_code,
         message=None if result.success else (result.stderr or "log read failed"),
         elapsed_ms=result.elapsed_ms,
-        truncated=len(result.stdout) >= MAX_LOG_LINES,
+        truncated=len(result.stdout.splitlines()) >= max_lines,
     ).model_dump()

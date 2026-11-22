@@ -38,7 +38,7 @@ def health_check(
 
     # If a web-ish service → curl the URL.
     # Else → systemctl is-active.
-    if service in {"apache2", "httpd", "apache"} or url:
+    if service in {"apache2", "httpd", "apache"} or (service is None and url):
         argv = ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "3", url]
         result = adapter.exec(target_id, argv)
         active = result.success and result.stdout.strip() in {"200", "301", "302"}

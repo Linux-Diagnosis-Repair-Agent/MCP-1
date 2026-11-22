@@ -1,0 +1,35 @@
+services:
+  tests:
+    build:
+      context: ..
+      dockerfile: TestDashboard/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - reports:/reports
+    networks:
+      - web
+      - worker
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001
+  sandbox-worker:
+    image: docker-mcp-server:latest
+    entrypoint: ["python", "/worker/sandbox_worker.py"]
+    volumes:
+      - ./sandbox_worker.py:/worker/sandbox_worker.py:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - worker
+    restart: unless-stopped
+networks:
+  web:
+  worker:
+    internal: true
+volumes:
+  reports:

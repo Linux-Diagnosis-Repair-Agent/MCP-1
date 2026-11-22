@@ -1,0 +1,41 @@
+services:
+  mcp-test:
+    image: docker-mcp-server:latest
+    entrypoint: ["python", "/connection/test_server.py"]
+    environment:
+      PYTHONPATH: /app/src
+    volumes:
+      - ./connection:/connection:ro
+    networks:
+      - backend
+    restart: unless-stopped
+
+  bridge:
+    image: docker-mcp-server:latest
+    entrypoint: ["python", "/connection/bridge.py"]
+    volumes:
+      - ./connection:/connection:ro
+    networks:
+      - backend
+    depends_on:
+      - mcp-test
+    restart: unless-stopped
+
+  dashboard:
+    image: nginx:stable-alpine
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./connection/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      - bridge
+    restart: unless-stopped
+
+networks:
+  frontend:
+  backend:
+    internal: true
