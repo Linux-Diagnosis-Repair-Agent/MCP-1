@@ -117,7 +117,7 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
 
 if __name__ == "__main__":
     # Specify your Ollama model and Docker container name
-    MODEL_NAME = "gemma4:31b-cloud"             # Set to the model you pulled in Ollama
+    MODEL_NAME = "llama3.1:latest"             # Set to the model you pulled in Ollama
     CONTAINER_NAME = "docker-mcp-server-1" # Or 'mcp-server' depending on docker compose name
 
     asyncio.run(run(
