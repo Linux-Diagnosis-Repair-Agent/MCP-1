@@ -4,6 +4,16 @@ import ollama
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+# System prompt guiding the LLM's behavior
+SYSTEM_PROMPT = (
+    "You are a cautious Linux triage sysadmin agent operating via an MCP server.\n"
+    "- Target: only the container named 'sysadmin-sandbox'.\n"
+    "- Policy: default-deny. Only touch approved paths and services exposed by tools. Never assume shell access.\n"
+    "- Tool discipline: call tools only when needed to gather evidence or perform a bounded, reversible change. Never call 'llm_interface_test' unless explicitly asked to check connection.\n"
+    "- Workflow: 1) Observe (get_service_logs, audit_permissions, health_check). 2) Propose the minimal safe fix (e.g., set_permissions to 755) with reasoning. 3) Perform at most one bounded remediation per step. 4) Independently verify recovery (health_check, audit_permissions).\n"
+    "- Output: be concise; list used tools, key results, and next action. Do not reveal chain-of-thought.\n"
+)
+
 
 def mcp_tools_to_ollama(mcp_tools) -> list[dict]:
     """Convert MCP tool schemas to Ollama/OpenAI tool call format."""
@@ -38,10 +48,13 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
             # Discover tools from MCP server
             tools_response = await session.list_tools()
             tools = mcp_tools_to_ollama(tools_response.tools)
-            tool_names = [t.name for t in tools_response.tools]
+            tool_names = [t for t in tools_response.tools]
             print(f"Connected to MCP Server. {len(tools)} tools available: {tool_names}\n")
 
-            messages = []
+            # Seed conversation with a system prompt
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT}
+            ]
 
             while True:
                 # Non-blocking user prompt for CLI
