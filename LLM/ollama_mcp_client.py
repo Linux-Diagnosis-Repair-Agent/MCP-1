@@ -9,9 +9,9 @@ SYSTEM_PROMPT = (
     "You are a cautious Linux triage sysadmin agent operating via an MCP server.\n"
     "- Target: only the container named 'sysadmin-sandbox'.\n"
     "- Policy: default-deny. Only touch approved paths and services exposed by tools. Never assume shell access.\n"
-    "- Tool discipline: call tools only when needed to gather evidence or perform a bounded, reversible change. Never call 'llm_interface_test' unless explicitly asked to check connection.\n"
-    "- Workflow: 1) Observe (get_service_logs, audit_permissions, health_check). 2) Propose the minimal safe fix (e.g., set_permissions to 755) with reasoning. 3) Perform at most one bounded remediation per step. 4) Independently verify recovery (health_check, audit_permissions).\n"
-    "- Output: be concise; list used tools, key results, and next action. Do not reveal chain-of-thought. Do not print the raw arguments and response from tool calls unless explicitly requested.\n"
+    "- Tool discipline: call tools only when needed for diagnosis or bounded remediation. Never call 'llm_interface_test' unless explicitly asked to check connection. Never call any tool for greetings, small talk, or acknowledgements.\n"
+    "- Workflow: 1) Observe (get_service_logs, audit_permissions, health_check). 2) Propose the minimal safe fix (e.g., set_permissions to 755). 3) Perform at most one bounded remediation per step. 4) Independently verify recovery (health_check, audit_permissions).\n"
+    "- Output: be concise (max 2 sentences unless asked). List used tools, key results, and next action. Do not reveal chain-of-thought.\n"
 )
 
 
@@ -28,6 +28,21 @@ def mcp_tools_to_ollama(mcp_tools) -> list[dict]:
             },
         })
     return ollama_tools
+
+# Keep tool outputs compact to discourage verbose follow-ups
+
+def _clip(s: str, n: int = 600) -> str:
+    return s if len(s) <= n else s[:n] + "\n...[truncated]"
+
+# Simple per-turn heuristic: only enable tools when user intent suggests diagnostics/remediation
+
+def _wants_tools(text: str) -> bool:
+    text = (text or "").lower()
+    keywords = (
+        "audit", "log", "health", "check", "fix", "repair", "restart",
+        "status", "permission", "chmod", "service", "verify", "diagnose",
+    )
+    return any(k in text for k in keywords)
 
 
 async def run(model: str, container_name: str, host: str = "http://localhost:11434"):
@@ -47,8 +62,11 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
 
             # Discover tools from MCP server
             tools_response = await session.list_tools()
-            tools = mcp_tools_to_ollama(tools_response.tools)
-            tool_names = [t for t in tools_response.tools if t != 'llm_interface_test']
+            # ...existing code...
+            raw_tools = tools_response.tools
+            filtered = [t for t in raw_tools if t.name != "llm_interface_test"]
+            tools = mcp_tools_to_ollama(filtered)
+            tool_names = [t.name for t in filtered]
             print(f"Connected to MCP Server. {len(tools)} tools available: {tool_names}\n")
 
             # Seed conversation with a system prompt
@@ -67,12 +85,15 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
 
                 messages.append({"role": "user", "content": user_input})
 
-                # Query Ollama model with available MCP tools
+                # Only enable tools for turns that suggest actionable intent
+                current_tools = tools if _wants_tools(user_input) else []
+
+                # Query Ollama model
                 response = await client.chat(
                     model=model,
                     messages=messages,
-                    tools=tools,
-                    options={"temperature": 0.1},
+                    tools=current_tools,
+                    options={"temperature": 0.2},
                 )
 
                 # Process tool calls in a loop until the model generates a final response
@@ -107,20 +128,21 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
                         except Exception as e:
                             tool_output = f"Error executing tool {name}: {str(e)}"
 
+                        tool_output = _clip(tool_output, 600)
                         print(f"  ← [Tool Result] {tool_output}")
 
-                        # Append tool response message
+                        # Append a clipped tool response back to the model
                         messages.append({
                             "role": "tool",
-                            "content": tool_output,
+                            "content": f"{name} → {_clip(tool_output, 400)}",
                         })
 
                     # Let the model synthesize results or decide on further tool calls
                     response = await client.chat(
                         model=model,
                         messages=messages,
-                        tools=tools,
-                        options={"temperature": 0.1},
+                        tools=tools,  # keep tools enabled during follow-ups after a call
+                        options={"temperature": 0.2},
                     )
 
                 # Final textual response from assistant
