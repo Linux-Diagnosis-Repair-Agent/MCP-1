@@ -13,15 +13,17 @@ services:
       - PYTHONPATH=/app/src
     restart: always
 
-#  sysadmin-sandbox:
-#    build:
-#      context: ..
-#      dockerfile: docker/Dockerfile.target
-#    container_name: sysadmin-sandbox
-#    privileged: true
-#    volumes:
-#      - /sys/fs/cgroup:/sys/fs/cgroup:ro
-#    tmpfs:
-#      - /run
-#      - /run/lock
-#    restart: always
+  sysadmin-sandbox:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.target
+    container_name: sysadmin-sandbox
+    ports:
+      - "127.0.0.1:8085:80"
+    read_only: false
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/health | grep -q copilot-sandbox-healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

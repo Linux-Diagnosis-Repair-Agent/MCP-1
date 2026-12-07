@@ -1,0 +1,45 @@
+# Simple Apache sandbox for MCP demo
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       apache2 curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && a2dissite 000-default || true
+
+# Provide a minimal landing page and a health endpoint
+RUN install -d -m 0755 /var/www/html \
+ && printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><title>SysAdmin Copilot Sandbox</title></head><body><h1>SysAdmin Copilot Sandbox</h1><p>Status: OK</p></body></html>' > /var/www/html/index.html \
+ && printf '%s\n' 'copilot-sandbox-healthy' > /var/www/html/health \
+ && chown -R root:root /var/www/html \
+ && chmod 755 /var/www/html \
+ && chmod 644 /var/www/html/index.html /var/www/html/health
+
+# Basic Apache vhost on port 80 serving /var/www/html
+RUN printf '%s\n' \
+    '<VirtualHost *:80>' \
+    '    ServerName _' \
+    '    DocumentRoot /var/www/html' \
+    '    <Directory /var/www/html>' \
+    '        Options -Indexes' \
+    '        AllowOverride None' \
+    '        Require all granted' \
+    '    </Directory>' \
+    '    <Location /health>' \
+    '        ForceType text/plain' \
+    '        Header always set X-Sandbox "sysadmin-copilot"' \
+    '    </Location>' \
+    '    ErrorLog /var/log/apache2/error.log' \
+    '    CustomLog /var/log/apache2/access.log combined' \
+    '</VirtualHost>' \
+    > /etc/apache2/sites-available/sandbox.conf \
+ && a2enmod headers \
+ && a2ensite sandbox \
+ && a2dissite 000-default || true
+
+EXPOSE 80
+
+# Foreground run; no systemd in this container
+CMD ["apache2ctl", "-D", "FOREGROUND"]
