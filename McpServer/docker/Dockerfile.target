@@ -10,58 +10,9 @@ RUN apt-get update \
     && a2dissite 000-default || true
 
 # Provide a minimal landing page and a health endpoint
-RUN install -d -m 0755 /var/www/html \
- && cat > /var/www/html/index.html <<'HTML' \
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Marinelli's Pizzeria</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <div class="container">
-    <header class="header">
-      <div class="brand">
-        <div class="logo"></div>
-        <h1 class="title">Marinelli's Pizzeria</h1>
-      </div>
-      <a class="button" href="/health" title="Server status">Kitchen Status</a>
-    </header>
-    <main class="card hero">
-      <div>
-        <h1>Wood-Fired Classics</h1>
-        <p class="subtle">Hand-tossed dough, San Marzano tomatoes, fresh mozzarella.</p>
-      </div>
-      <div class="section">
-        <h2>Customer Favorites</h2>
-        <div class="kv"><span>Margherita</span><strong>Basil • Mozzarella • Tomato</strong></div>
-        <div class="kv"><span>Pepperoni</span><strong>Double Pepperoni • Aged Provolone</strong></div>
-        <div class="kv"><span>Vegetarian</span><strong>Roasted Peppers • Olives • Arugula</strong></div>
-      </div>
-    </main>
-    <section class="grid">
-      <div class="card section"><h2>Hours</h2>
-        <div class="kv"><span>Mon–Thu</span><span class="small">11:00–21:00</span></div>
-        <div class="kv"><span>Fri–Sat</span><span class="small">11:00–22:00</span></div>
-        <div class="kv"><span>Sunday</span><span class="small">12:00–20:00</span></div>
-      </div>
-      <div class="card section"><h2>Location</h2>
-        <div class="kv"><span>Address</span><span class="small">123 Stone Oven Ln</span></div>
-        <div class="kv"><span>Phone</span><span class="small">(555) 010-2026</span></div>
-      </div>
-      <div class="card section"><h2>Order</h2>
-        <div class="kv"><span>Online</span><span class="small"><a href="#">Start your order</a></span></div>
-        <div class="kv"><span>Pickup</span><span class="small">Call ahead • 15–20 min</span></div>
-      </div>
-    </section>
-    <footer class="container footer">&copy; 2026 Marinelli's Pizzeria</footer>
-  </div>
-</body>
-</html>
-HTML
- && printf 'ok\n' > /var/www/html/health \
+RUN install -d -m 0755 /var/www/html
+COPY docker/sandbox-www/index.html /var/www/html/index.html
+RUN printf 'ok\n' > /var/www/html/health \
  && chown -R root:root /var/www/html \
  && chmod 755 /var/www/html \
  && chmod 644 /var/www/html/index.html /var/www/html/health
