@@ -23,7 +23,7 @@ services:
     read_only: false
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/health | grep -q copilot-sandbox-healthy"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/health | grep -q '^ok$'"]
       interval: 15s
       timeout: 5s
       retries: 3
