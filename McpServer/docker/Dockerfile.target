@@ -11,11 +11,14 @@ RUN apt-get update \
 
 # Provide a minimal landing page and a health endpoint
 RUN install -d -m 0755 /var/www/html \
- && printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><title>SysAdmin Copilot Sandbox</title></head><body><h1>SysAdmin Copilot Sandbox</h1><p>Status: OK</p></body></html>' > /var/www/html/index.html \
+ && printf '%s\n' '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SysAdmin Copilot Sandbox</title><link rel="stylesheet" href="/style.css"></head><body><div class="container"><header class="header"><div class="brand"><div class="logo"></div><h1 class="title">SysAdmin Copilot Sandbox</h1></div><a class="button" href="/health" title="Health endpoint">/health</a></header><main class="card hero"><div><h1>Apache is running</h1><p class="subtle">This sandbox demonstrates LLM-guided diagnosis, bounded remediation and independent verification.</p><div id="status" class="badge healthy">Healthy</div></div><div class="section"><h2>Quick facts</h2><div class="kv"><span>Target</span><strong>sysadmin-sandbox</strong></div><div class="kv"><span>Web root</span><strong>/var/www/html</strong></div><div class="kv"><span>Demo check</span><strong>chmod 700/755 → 403/200</strong></div></div></main><section class="grid"><div class="card section"><h2>How to break</h2><div class="kv"><span>CLI</span><code class="small">docker exec sysadmin-sandbox chmod 700 /var/www/html</code></div><div class="kv"><span>Expected</span><span class="small">Landing 403; /health still reachable as static file</span></div></div><div class="card section"><h2>How to fix</h2><div class="kv"><span>LLM</span><span class="small">audit_permissions → set_permissions 755 → health_check</span></div><div class="kv"><span>CLI</span><code class="small">docker exec sysadmin-sandbox chmod 755 /var/www/html</code></div></div><div class="card section"><h2>Policy</h2><div class="kv"><span>Approved paths</span><span class="small">/var/www, /etc/apache2, /var/log, ...</span></div><div class="kv"><span>Services</span><span class="small">apache2 (HTTP probe)</span></div></div></section><footer class="container footer">&copy; 2026 SysAdmin Copilot demo</footer><script>fetch('/health').then(r=>r.ok?document.getElementById('status').className='badge healthy':0).catch(()=>{const s=document.getElementById('status');s.className='badge unhealthy';s.textContent='Unhealthy'})</script></div></body></html>' > /var/www/html/index.html \
  && printf '%s\n' 'copilot-sandbox-healthy' > /var/www/html/health \
  && chown -R root:root /var/www/html \
  && chmod 755 /var/www/html \
  && chmod 644 /var/www/html/index.html /var/www/html/health
+
+# Add static CSS
+COPY docker/sandbox-www/style.css /var/www/html/style.css
 
 # Basic Apache vhost on port 80 serving /var/www/html
 RUN printf '%s\n' \
