@@ -19,3 +19,20 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  api:
+    build:
+      context: ./connection
+      dockerfile: Dockerfile.api
+    container_name: copilot-api
+    environment:
+      - PYTHONPATH=/app/src
+      - TARGET_ID=sysadmin-sandbox
+      - HEALTH_URL=http://127.0.0.1:8085/health
+      - MCP_SERVER_CONTAINER=docker-mcp-server-1
+    volumes:
+      - ../../McpServer/src:/app/src:ro
+      - ./connection:/connection:ro
+      - ./data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped

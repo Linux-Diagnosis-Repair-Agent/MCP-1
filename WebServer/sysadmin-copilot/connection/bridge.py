@@ -25,9 +25,8 @@ async def check(request):
     async with lock:
         try:
             async with asyncio.timeout(20):
-                async with streamable_http_client(
-                    "http://mcp-test:8000/mcp"
-                ) as streams:
+                # Point to the real MCP stdio-over-HTTP if present; else keep test
+                async with streamable_http_client("http://api:8000/mcp") as streams:
                     async with ClientSession(streams[0], streams[1]) as session:
                         await session.initialize()
                         result = await session.call_tool(

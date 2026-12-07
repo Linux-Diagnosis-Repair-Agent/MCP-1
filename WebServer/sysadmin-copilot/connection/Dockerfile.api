@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# System deps: docker client to exec into mcp-server; curl for simple checks
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends docker.io curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy lightweight server code into /app
+COPY server.py /app/server.py
+
+# Python deps
+RUN pip install --no-cache-dir "mcp[client]" "starlette==0.37.*" "uvicorn[standard]==0.30.*" "anyio>=4,<5"
+
+EXPOSE 8000
+ENTRYPOINT ["python", "/app/server.py"]
