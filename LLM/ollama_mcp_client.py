@@ -1,5 +1,7 @@
 import asyncio
 import json
+import time
+import urllib.request
 import ollama
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -45,6 +47,24 @@ def _wants_tools(text: str) -> bool:
     return any(k in text for k in keywords)
 
 
+API_BASE = "http://127.0.0.1:8080"  # dashboard API via nginx proxy
+
+def api_post(path: str, payload: dict) -> dict:
+    req = urllib.request.Request(
+        f"{API_BASE}{path}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def api_get(path: str) -> dict:
+    with urllib.request.urlopen(f"{API_BASE}{path}", timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 async def run(model: str, container_name: str, host: str = "http://localhost:11434"):
     # Configure Ollama client (points to local VM Ollama instance)
     client = ollama.AsyncClient(host=host)
@@ -62,7 +82,6 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
 
             # Discover tools from MCP server
             tools_response = await session.list_tools()
-            # ...existing code...
             raw_tools = tools_response.tools
             filtered = [t for t in raw_tools if t.name != "llm_interface_test"]
             tools = mcp_tools_to_ollama(filtered)
@@ -74,6 +93,9 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
                 {"role": "system", "content": SYSTEM_PROMPT}
             ]
 
+            # --- Start a dashboard incident run ---
+            job = None
+
             while True:
                 # Non-blocking user prompt for CLI
                 user_input = await asyncio.to_thread(input, "\nYou: ")
@@ -83,12 +105,28 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
                     print("Exiting...")
                     break
 
+                # Lazily start an external incident the first time user asks to act
+                def wants_tools(text: str) -> bool:
+                    text = (text or "").lower()
+                    for k in ("audit","log","health","check","fix","repair","restart","status","permission","chmod","service","verify","diagnose"):
+                        if k in text:
+                            return True
+                    return False
+
+                if job is None and wants_tools(user_input):
+                    try:
+                        job = api_post("/api/incidents/external/start", {
+                            "target_id": "sysadmin-sandbox",
+                            "incident": user_input[:200]
+                        })
+                        print(f"[dashboard] started incident {job['id']}")
+                    except Exception as e:
+                        print(f"[dashboard] start failed: {e}")
+
                 messages.append({"role": "user", "content": user_input})
+                current_tools = tools if wants_tools(user_input) else []
 
-                # Only enable tools for turns that suggest actionable intent
-                current_tools = tools if _wants_tools(user_input) else []
-
-                # Query Ollama model
+                t_turn = time.monotonic()
                 response = await client.chat(
                     model=model,
                     messages=messages,
@@ -131,6 +169,17 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
                         tool_output = _clip(tool_output, 600)
                         print(f"  ← [Tool Result] {tool_output}")
 
+                        # Report event to dashboard, if a job is open
+                        if job:
+                            try:
+                                api_post(f"/api/incidents/{job['id']}/events", {
+                                    "tool": name,
+                                    "args": args,
+                                    "result": tool_output,
+                                })
+                            except Exception as e:
+                                print(f"[dashboard] event failed: {e}")
+
                         # Append a clipped tool response back to the model
                         messages.append({
                             "role": "tool",
@@ -148,6 +197,18 @@ async def run(model: str, container_name: str, host: str = "http://localhost:114
                 # Final textual response from assistant
                 print(f"\nAssistant: {response.message.content}")
                 messages.append(response.message)
+
+                # If a dashboard job exists and we just finished a tool cycle, mark progress
+                if job and wants_tools(user_input):
+                    try:
+                        elapsed_ms = int((time.monotonic()-t_turn)*1000)
+                        # naive inference: if content suggests success after tools, verify
+                        api_post(f"/api/incidents/{job['id']}/events", {
+                            "stage": "assistant",
+                            "summary": response.message.content[:400]
+                        })
+                    except Exception as e:
+                        print(f"[dashboard] progress failed: {e}")
 
 
 if __name__ == "__main__":

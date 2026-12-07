@@ -166,12 +166,68 @@ async def create_incident(request):
     asyncio.create_task(run_flow())
     return JSONResponse({"id": job["id"]})
 
+# --- External reporting endpoints (for CLI to stream events) ---
+async def external_start(request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error":"Invalid JSON"}, status_code=400)
+    job = {
+        "id": uuid.uuid4().hex,
+        "target_id": body.get("target_id") or TARGET_ID,
+        "profile": body.get("profile") or "default",
+        "incident": body.get("incident") or "manual LLM remediation",
+        "status": "running",
+        "created_at": now_iso(),
+        "events": [],
+        "total_calls": 0,
+        "remediation_attempts": 0,
+        "elapsed_ms": 0,
+    }
+    save(job)
+    return JSONResponse({"id": job["id"]})
+
+async def external_event(request):
+    job_id = request.path_params["job_id"]
+    job = load(job_id)
+    if not job:
+        return JSONResponse({"error":"Incident not found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error":"Invalid JSON"}, status_code=400)
+    job.setdefault("events", []).append(body)
+    # allow partial counters to be included
+    if "total_calls" in body: job["total_calls"] = body["total_calls"]
+    if "remediation_attempts" in body: job["remediation_attempts"] = body["remediation_attempts"]
+    save(job)
+    return JSONResponse({"ok": True})
+
+async def external_finish(request):
+    job_id = request.path_params["job_id"]
+    job = load(job_id)
+    if not job:
+        return JSONResponse({"error":"Incident not found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error":"Invalid JSON"}, status_code=400)
+    for k in ("status","total_calls","remediation_attempts","elapsed_ms","cause","verification","cleanup","error"):
+        if k in body:
+            job[k] = body[k]
+    save(job)
+    return JSONResponse({"ok": True})
+
 routes = [
     Route("/api/mcp-check", mcp_check, methods=["POST"]),
     Route("/api/targets", targets, methods=["GET"]),
     Route("/api/incidents", list_incidents, methods=["GET"]),
     Route("/api/incidents", create_incident, methods=["POST"]),
     Route("/api/incidents/{job_id}", get_incident, methods=["GET"]),
+    # External reporting
+    Route("/api/incidents/external/start", external_start, methods=["POST"]),
+    Route("/api/incidents/{job_id}/events", external_event, methods=["POST"]),
+    Route("/api/incidents/{job_id}/finish", external_finish, methods=["POST"]),
 ]
 
 app = Starlette(routes=routes)
